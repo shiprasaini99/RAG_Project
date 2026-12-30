@@ -1,1 +1,10 @@
-RAG stands for Retrieval Augmented Generation. It first searches your documents for relevant text, then gives that text to a language model so it can answer using your own data.
+LangChain is a framework used to build applications
+with Large Language Models. It provides document loaders,
+text splitters, embeddings, vector databases, and retrievers.
+These components help developers build AI-powered applications.LangChain is a framework used to build applications
+with Large Language Models. It provides document loaders,
+text splitters, embeddings, vector databases, and retrievers.
+These components help developers build AI-powered applications.LangChain is a framework used to build applications
+with Large Language Models. It provides document loaders,
+text splitters, embeddings, vector databases, and retrievers.
+These components help developers build AI-powered applications.
