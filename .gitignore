@@ -14,3 +14,7 @@ __pycache__/
 # IDE and OS files
 .vscode/
 .DS_Store
+
+
+vectorstore/
+deep_pdf_vector_db/

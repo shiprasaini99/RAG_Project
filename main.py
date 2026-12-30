@@ -1,41 +1,80 @@
+
 from dotenv import load_dotenv
-from pathlib import Path
-from langchain_community.document_loaders import PyPDFLoader, TextLoader
 load_dotenv()
+
 from langchain.chat_models import init_chat_model
 from langchain_core.prompts import ChatPromptTemplate
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_community.vectorstores import Chroma
 
 
-# file_path = Path(__file__).parent / "documentLoaders" / "notes.txt"
-file_path = Path(__file__).parent / "documentLoaders" / "deep.pdf"
-
-
-splitter = RecursiveCharacterTextSplitter(
-    chunk_size=10000,
-    chunk_overlap=200
+# STEP 1: Load embedding model
+embedding_model = HuggingFaceEmbeddings(
+    model_name="sentence-transformers/all-MiniLM-L6-v2"
 )
 
-# data = TextLoader(str(file_path), encoding="utf-8")
-data = PyPDFLoader(str(file_path))
-docs = data.load()
+
+# STEP 2: Connect to existing ChromaDB
+vector_store = Chroma(
+    embedding_function=embedding_model,
+    persist_directory="./deep_pdf_vector_db",
+    collection_name="deep_pdf"
+)
 
 
+# STEP 3: Create retriever
+retriever = vector_store.as_retriever(
+    search_kwargs={"k": 3}
+)
 
-chunk = splitter.split_documents(docs)
+
+# STEP 4: Configure Groq LLM
+chat = init_chat_model(
+    "openai/gpt-oss-120b",
+    model_provider="groq",
+    max_tokens=500,
+    temperature=0.7
+)
+
+
+# STEP 5: Create prompt template
 template = ChatPromptTemplate.from_messages([
-    ("system", "You are a helpful assistant that summarizes long documents."),
-    ("human", "{data}"),
+    ("system", """You are a helpful assistant.
+    Answer the user's question using only the provided context.
+    If the answer is not available in the context, say you don't know."""),
+    ("human", """
+    Context:
+    {context}
+
+    Question:
+    {question}
+    """)
 ])
 
-# print(docs)
-chat = init_chat_model("openai/gpt-oss-120b",
-    model_provider="groq", max_tokens=500, temperature=0.7)
 
-prompt = template.format_messages(data=chunk[0].page_content)
-print(chunk[0].page_content)
-print("Total pages:", len(chunk))
+# STEP 6: Ask questions
+while True:
 
-res = chat.invoke(prompt)
-# print(docs[0].metadata)
-print(res.content)
+    query = input("\nAsk your question (type exit to quit): ")
+
+    if query.lower() == "exit":
+        break
+
+    # Retrieve relevant chunks
+    docs = retriever.invoke(query)
+
+    # Combine retrieved chunks
+    context = "\n\n".join(
+        doc.page_content for doc in docs
+    )
+
+    # Create prompt
+    prompt = template.format_messages(
+        context=context,
+        question=query
+    )
+
+    # Get answer from LLM
+    response = chat.invoke(prompt)
+
+    print("\nAnswer:", response.content)
